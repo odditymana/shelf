@@ -79,6 +79,22 @@ function pitchToRate(pitch) {
   return 1 + pitch / 100;
 }
 
+// ===== 回転数（33 / 45 / スクリュー） =====
+// 回転数ごとの基準速度（33回転を 1.0 とする。TEST PRESSING と同じ値）
+// 33回転は正確には 33⅓回転（= 100 / 3）。耳で調整する値ではなく決まった比率なので、ここに置く
+const SPEED_MODES = {
+  "33": 1,
+  "45": 45 / (100 / 3),    // 45回転：約1.35倍
+  "screw": (100 / 3) / 45, // スクリュー（45回転の盤を33回転で再生）：約0.74倍
+};
+
+// デッキの再生速度 = 回転数の倍率 ×（1 + ピッチ% ÷ 100）× ナッジの倍率
+// 掛け算なので、どれかを変えてもほかの2つは打ち消されない
+// （ナッジをやめて倍率が 1 に戻れば、「回転数 × ピッチ」の速さに正確に戻る）
+function deckRate(mode, pitch, nudge) {
+  return SPEED_MODES[mode] * pitchToRate(pitch) * nudge;
+}
+
 // ピッチを "+1.50%" の形にする（0 のときは "0.00%"）
 function formatPitch(pitch) {
   const fixed = pitch.toFixed(2);

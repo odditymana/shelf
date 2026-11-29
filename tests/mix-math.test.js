@@ -16,7 +16,7 @@ const context = vm.createContext({ Math, Number, Infinity });
 const code = ["settings.js", "mix-math.js"]
   .map((name) => fs.readFileSync(path.join(__dirname, "../js", name), "utf8"))
   .join("\n");
-vm.runInContext(code + "\nglobalThis.SETTINGS = SETTINGS;", context);
+vm.runInContext(code + "\nglobalThis.SETTINGS = SETTINGS;\nglobalThis.SPEED_MODES = SPEED_MODES;", context);
 
 const m = context; // 関数は m.dbToGain(...) のように呼ぶ
 
@@ -122,6 +122,33 @@ test("dB の表示", () => {
   assert.strictEqual(m.formatDb(-12.34), "−12.3dB");
 });
 
+// ===== 回転数と再生速度 =====
+test("回転数：33回転 = 1、45回転 ≈ 1.35、スクリュー ≈ 0.7407", () => {
+  assertClose(m.deckRate("33", 0, 1), 1);
+  assertClose(m.deckRate("45", 0, 1), 1.35);
+  assertClose(m.deckRate("screw", 0, 1), 20 / 27); // 33⅓ ÷ 45 = 0.7407…
+});
+
+test("回転数：45回転とスクリューは、ちょうど逆の倍率", () => {
+  assertClose(m.deckRate("45", 0, 1) * m.deckRate("screw", 0, 1), 1);
+});
+
+test("再生速度：回転数 × ピッチ × ナッジ の掛け算になる", () => {
+  assertClose(m.deckRate("45", 2, 1.02), 1.35 * 1.02 * 1.02);
+  assertClose(m.deckRate("screw", -8, 0.98), (20 / 27) * 0.92 * 0.98);
+  assertClose(m.deckRate("33", 1.5, 1), 1.015);
+});
+
+test("再生速度：ナッジが 1 なら、回転数 × ピッチ の速さにぴったり戻る", () => {
+  for (const mode of ["33", "45", "screw"]) {
+    const base = m.deckRate(mode, 3.25, 1);
+    const nudged = m.deckRate(mode, 3.25, 1.02);
+    assert.ok(nudged > base, mode + "：ナッジ中は速い");
+    assert.strictEqual(m.deckRate(mode, 3.25, 1), base, mode + "：ナッジをやめると元の速さ");
+    assertClose(base, m.SPEED_MODES[mode] * m.pitchToRate(3.25), mode);
+  }
+});
+
 // ===== ナッジ =====
 test("ドラッグのナッジ：回す速さに比例し、±max で止まる", () => {
   assertClose(m.dragNudgeFactor(0, 0.0002, 0.1), 1);
@@ -148,8 +175,8 @@ test("メーター：音量に応じて点くランプの数", () => {
 });
 
 // ===== 設定の値 =====
-test("設定：ナッジボタンは ±2%、ピッチは 0.01% 刻み", () => {
-  assert.strictEqual(m.SETTINGS.nudge.buttonAmount, 0.02);
+test("設定：キーのナッジは ±2%、ピッチは 0.01% 刻み", () => {
+  assert.strictEqual(m.SETTINGS.nudge.keyAmount, 0.02);
   assert.strictEqual(m.SETTINGS.pitch.step, 0.01);
   assert.strictEqual(m.SETTINGS.pitch.range, 8);
 });

@@ -98,9 +98,11 @@
               <span class="fader-scale-zero">0</span>
               <span class="fader-scale-bottom">+8</span>
             </div>
-            <input type="range" id="pitch-a" class="pitch-slider fader-input" min="-8" max="8" step="0.01" value="0">
+            <input type="range" id="pitch-a" class="pitch-slider fader-input" min="-8" max="8" step="0.01" value="0" aria-describedby="pitch-a-help">
           </div>
           <output class="pitch-value" for="pitch-a">0.00%</output>
+          <!-- キーでのナッジの説明（画面には出さず、読み上げだけ） -->
+          <p id="pitch-a-help" class="visually-hidden">← を押している間は遅く、→ を押している間は速く（ナッジ）</p>
           <button type="button" class="pitch-reset small-button">0に戻す</button>
         </div>
       </div>
@@ -117,11 +119,25 @@
 
         <div class="transport">
           <button type="button" class="play-button" disabled>再生</button>
-          <!-- ナッジ：押している間だけ遅く／速く -->
-          <div class="nudge" role="group" aria-label="DECK A ナッジ（押している間だけ速さを変える）">
-            <button type="button" class="nudge-button small-button" data-direction="-1">◀ 遅く</button>
-            <button type="button" class="nudge-button small-button" data-direction="1">速く ▶</button>
-          </div>
+          <!-- 回転数：33／45／スクリューの3択（TEST PRESSING と同じ作り）
+               見た目はボタンだが、中身はラジオ（矢印キーで切り替えられる） -->
+          <fieldset class="mode">
+            <legend class="visually-hidden">DECK A 回転数</legend>
+            <div class="mode-options">
+              <label class="mode-option">
+                <input type="radio" name="speed-mode-a" value="33" class="visually-hidden" checked>
+                <span>33回転</span>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="speed-mode-a" value="45" class="visually-hidden">
+                <span>45回転</span>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="speed-mode-a" value="screw" class="visually-hidden">
+                <span>スクリュー</span>
+              </label>
+            </div>
+          </fieldset>
         </div>
 
         <p class="message" role="alert"></p>
@@ -280,9 +296,10 @@
               <span class="fader-scale-zero">0</span>
               <span class="fader-scale-bottom">+8</span>
             </div>
-            <input type="range" id="pitch-b" class="pitch-slider fader-input" min="-8" max="8" step="0.01" value="0">
+            <input type="range" id="pitch-b" class="pitch-slider fader-input" min="-8" max="8" step="0.01" value="0" aria-describedby="pitch-b-help">
           </div>
           <output class="pitch-value" for="pitch-b">0.00%</output>
+          <p id="pitch-b-help" class="visually-hidden">← を押している間は遅く、→ を押している間は速く（ナッジ）</p>
           <button type="button" class="pitch-reset small-button">0に戻す</button>
         </div>
       </div>
@@ -298,10 +315,23 @@
 
         <div class="transport">
           <button type="button" class="play-button" disabled>再生</button>
-          <div class="nudge" role="group" aria-label="DECK B ナッジ（押している間だけ速さを変える）">
-            <button type="button" class="nudge-button small-button" data-direction="-1">◀ 遅く</button>
-            <button type="button" class="nudge-button small-button" data-direction="1">速く ▶</button>
-          </div>
+          <fieldset class="mode">
+            <legend class="visually-hidden">DECK B 回転数</legend>
+            <div class="mode-options">
+              <label class="mode-option">
+                <input type="radio" name="speed-mode-b" value="33" class="visually-hidden" checked>
+                <span>33回転</span>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="speed-mode-b" value="45" class="visually-hidden">
+                <span>45回転</span>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="speed-mode-b" value="screw" class="visually-hidden">
+                <span>スクリュー</span>
+              </label>
+            </div>
+          </fieldset>
         </div>
 
         <p class="message" role="alert"></p>

@@ -72,7 +72,7 @@ function createDeck(root, context, settings) {
   const tonearmArm = root.querySelector(".tonearm-arm");
   const turntable = root.querySelector(".turntable");
   const record = root.querySelector(".record");
-  const nudgeButtons = root.querySelectorAll(".nudge-button");
+  const speedModeRadios = root.querySelectorAll(".mode input[type='radio']");
 
   // <audio> の音を Web Audio に取り込む入口（これをミキサーにつなぐ）
   // これを作ると、<audio> の音は直接スピーカーには出ず、ミキサーを通るようになる
@@ -210,7 +210,7 @@ function createDeck(root, context, settings) {
   audio.addEventListener("ended", updatePlayButton);
   audio.addEventListener("error", showPlaybackError);
 
-  // ===== 速度（ピッチ × ナッジ） =====
+  // ===== 速度（回転数 × ピッチ × ナッジ） =====
   // 速度を変えると音の高さも変わるようにする（レコードと同じ動き）
   audio.preservesPitch = false;
   audio.webkitPreservesPitch = false;
@@ -224,16 +224,22 @@ function createDeck(root, context, settings) {
   pitchSlider.max = String(pitchSettings.range);
   pitchSlider.step = String(pitchSettings.step);
 
-  let buttonNudge = 1; // ナッジボタンによる倍率（押していないときは 1）
-  let dragNudge = 1;   // プラッター外周のドラッグによる倍率（触っていないときは 1）
+  let keyNudge = 1;  // ← / → キーによるナッジの倍率（押していないときは 1）
+  let dragNudge = 1; // プラッター外周のドラッグによる倍率（触っていないときは 1）
 
-  // 速度 =（1 + ピッチ% ÷ 100）× ナッジの倍率
-  // ナッジは掛け算で上乗せするだけなので、離すとピッチフェーダーの速さに正確に戻る
+  // 選ばれている回転数（"33" / "45" / "screw"）
+  function currentMode() {
+    return root.querySelector(".mode input[type='radio']:checked").value;
+  }
+
+  // 速度 = 回転数 ×（1 + ピッチ% ÷ 100）× ナッジ（計算の中身は mix-math.js の deckRate）
+  // 3つとも掛け算なので、どれかを変えても残りは消えない
   function applyRate() {
-    const baseRate = pitchToRate(Number(pitchSlider.value));
-    const rate = baseRate * buttonNudge * dragNudge;
+    const mode = currentMode();
+    const pitch = Number(pitchSlider.value);
+    const rate = deckRate(mode, pitch, keyNudge * dragNudge);
     // defaultPlaybackRate：新しい曲を読み込んだときの速度（ナッジは含めない）
-    audio.defaultPlaybackRate = baseRate;
+    audio.defaultPlaybackRate = deckRate(mode, pitch, 1);
     // 同じ値を何度も入れ直さない（ドラッグ中は毎フレーム呼ばれるため）
     if (Math.abs(audio.playbackRate - rate) > 0.00001) {
       audio.playbackRate = rate;
@@ -268,52 +274,49 @@ function createDeck(root, context, settings) {
 
   updatePitch();
 
-  // ===== ナッジ（ボタン） =====
-  // 押している間だけ速く／遅くする。マウス・タッチ・キーボード（Space / Enter）のどれでも
-  nudgeButtons.forEach((button) => {
-    const direction = Number(button.dataset.direction); // −1：遅く、+1：速く
-
-    function start() {
-      buttonNudge = 1 + direction * nudgeSettings.buttonAmount;
-      button.classList.add("is-active");
-      applyRate();
-    }
-
-    function stop() {
-      if (!button.classList.contains("is-active")) {
-        return;
-      }
-      buttonNudge = 1;
-      button.classList.remove("is-active");
-      applyRate();
-    }
-
-    button.addEventListener("pointerdown", (event) => {
-      button.setPointerCapture(event.pointerId); // ボタンの外で離しても、離したことを受け取る
-      start();
-    });
-    button.addEventListener("pointerup", stop);
-    button.addEventListener("pointercancel", stop);
-    button.addEventListener("lostpointercapture", stop);
-    // スマホで長押ししたときのメニューを出さない
-    button.addEventListener("contextmenu", (event) => event.preventDefault());
-
-    button.addEventListener("keydown", (event) => {
-      if (event.key !== " " && event.key !== "Enter") {
-        return;
-      }
-      event.preventDefault();
-      if (!event.repeat) { // 押しっぱなしで何度も起きる keydown は無視する
-        start();
-      }
-    });
-    button.addEventListener("keyup", (event) => {
-      if (event.key === " " || event.key === "Enter") {
-        stop();
-      }
-    });
-    button.addEventListener("blur", stop); // 押したまま Tab で離れた場合も戻す
+  // ===== 回転数（33 / 45 / スクリュー） =====
+  // ラジオが切り替わったら速度を計算し直す（ピッチとナッジはそのまま）
+  speedModeRadios.forEach((radio) => {
+    radio.addEventListener("change", applyRate);
   });
+  // 最初の速度は、上の updatePitch() → applyRate() で、選ばれている回転数に合わせてある
+
+  // ===== ナッジ（キーボード） =====
+  // ピッチフェーダーにフォーカスがあるとき、← を押している間は遅く、→ を押している間は速く
+  // （↑ ↓ などピッチを動かすキーは、上の handleRangeKeys が受け持つ）
+  const NUDGE_KEYS = { ArrowLeft: -1, ArrowRight: 1 }; // −1：遅く、+1：速く
+  let nudgeKey = null; // 今押しているナッジのキー（押していないときは null）
+
+  function stopKeyNudge() {
+    if (nudgeKey === null) {
+      return;
+    }
+    nudgeKey = null;
+    keyNudge = 1;
+    applyRate();
+  }
+
+  pitchSlider.addEventListener("keydown", (event) => {
+    const direction = NUDGE_KEYS[event.key];
+    if (direction === undefined) {
+      return;
+    }
+    event.preventDefault(); // ブラウザ標準の動き（ピッチが動く）を止める
+    if (event.repeat) {
+      return; // 押しっぱなしで何度も起きる keydown は無視する
+    }
+    nudgeKey = event.key;
+    keyNudge = 1 + direction * nudgeSettings.keyAmount;
+    applyRate();
+  });
+
+  pitchSlider.addEventListener("keyup", (event) => {
+    if (event.key === nudgeKey) {
+      stopKeyNudge();
+    }
+  });
+
+  pitchSlider.addEventListener("blur", stopKeyNudge); // 押したまま Tab などで離れた場合も戻す
 
   // ===== 台座の上の位置 =====
   // クリックした位置の、中心からの距離（台座の直径 = 100 の単位）と角度（ラジアン）

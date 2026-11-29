@@ -437,7 +437,7 @@ body {
   font-variant-numeric: tabular-nums; /* 数字の幅をそろえ、値が変わっても表示が左右にぶれないようにする */
 }
 
-/* 小さいボタン（0に戻す・ナッジ） */
+/* 小さいボタン（0に戻す） */
 .small-button {
   padding: 6px 10px;
   border: 1px solid var(--color-border);
@@ -518,7 +518,7 @@ body {
   background: #e0e0e0;
 }
 
-/* --- 再生ボタンとナッジ --- */
+/* --- 再生ボタンと回転数 --- */
 .transport {
   display: flex;
   gap: 10px;
@@ -550,22 +550,57 @@ body {
   cursor: not-allowed;
 }
 
-.nudge {
-  display: flex;
+/* --- 回転数（ボタン型のラジオ。TEST PRESSING の style.css を流用） --- */
+.mode {
+  flex: 2;        /* 再生ボタンの横の残りを使う */
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mode-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr); /* 3つを同じ幅で横に並べる */
   gap: 6px;
+  height: 100%;
 }
 
-.nudge-button {
-  touch-action: none;           /* 押しっぱなしでスクロールやズームが始まらないようにする */
-  user-select: none;
-  -webkit-user-select: none;
+/* 見た目のボタンは、ラジオのすぐ後ろの span で作る */
+.mode-option span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 10px 4px;
+  /* デッキは画面の半分ほどの幅なので、TEST PRESSING より少し小さめにして「スクリュー」が折り返さないようにする */
+  font-size: clamp(0.75rem, 1.1vw, 0.9rem);
+  white-space: nowrap;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-plinth);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s;
 }
 
-/* 押している間 */
-.nudge-button.is-active {
-  border-color: var(--color-cue);
-  background: var(--color-cue);
-  color: #1a1a1a;
+.mode-option span:hover {
+  border-color: var(--color-text-muted);
+}
+
+/* 選ばれているボタン：ラベルの赤に白い文字 */
+.mode-option input:checked + span {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: bold;
+}
+
+/* 隠したラジオにフォーカスが来たら、見た目のボタンに枠を出す */
+.mode-option input:focus-visible + span {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .message {

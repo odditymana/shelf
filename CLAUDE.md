@@ -1,4 +1,4 @@
-# TEST PRESSING MIX — 作業ルール
+# SHELF — 作業ルール
 
 レコードDJが、実機で準備を始める前に「この2曲をどう混ぜるか」をイメージするための練習用Webアプリ。ターンテーブル2台と2chミキサーだけの構成。GitHub Pages で公開予定。
 デッキ部分は TEST PRESSING（~/Documents/test-pressing）から流用している。**TEST PRESSING 側のファイルは変更しない。**

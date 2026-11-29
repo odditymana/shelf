@@ -1,4 +1,6 @@
-# TEST PRESSING MIX
+# SHELF
+
+公開URL：https://odditymana.github.io/shelf/
 
 ターンテーブル2台と、シンプルな2chミキサーだけの、レコードDJの練習用 Web アプリです。
 実機のターンテーブルで準備を始める前に、「この2曲をどう混ぜるか」を頭の中でイメージするために作りました。
@@ -102,7 +104,7 @@ TEST PRESSING と同じです（MP3・WAV・FLAC・AAC・Ogg はブラウザが�
 ## ファイル構成
 
 ```
-test-pressing-mix/
+shelf/
 ├── index.html          画面の骨組み（デッキ A ｜ ミキサー ｜ デッキ B）
 ├── css/
 │   └── style.css       見た目

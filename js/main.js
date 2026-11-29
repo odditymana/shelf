@@ -1,4 +1,4 @@
-// TEST PRESSING MIX：全体をつなぐ
+// SHELF：全体をつなぐ
 //   デッキ A / B → ミキサー（チャンネル A / B → MASTER・CUE）→ 出力（PHONES / MASTER の切替）
 // 音源はブラウザ内だけで処理し、外部には一切送信しない。
 

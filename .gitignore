@@ -1,0 +1,13 @@
+# 音源ファイル（リポジトリに含めない）
+*.mp3
+*.wav
+*.flac
+*.aiff
+*.aif
+*.aifc
+*.m4a
+*.ogg
+*.oga
+
+# macOS が自動で作るファイル
+.DS_Store

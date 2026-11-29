@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TEST PRESSING MIX</title>
+  <meta name="description" content="ターンテーブル2台と2chミキサーで、2曲の混ぜ方をイメージする練習用Webアプリ。音源はブラウザ内だけで処理します。">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- ラベルのスタンプ用フィルター（2台のデッキで共通。見た目だけなので読み上げない） -->
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- PC 用：インクの濃淡のムラが中心。輪郭のガタつきはごくわずか -->
+      <filter id="stamp" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="3" result="edgeNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="edgeNoise" scale="0.1" xChannelSelector="R" yChannelSelector="G" result="rough" />
+        <feGaussianBlur in="rough" stdDeviation="0.15" result="bleed" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.25" numOctaves="2" seed="11" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3 0 0 0 -0.5" result="inkMask" />
+        <feComposite in="bleed" in2="inkMask" operator="in" />
+      </filter>
+      <!-- スマホ用：にじみと弱いムラだけ -->
+      <filter id="stamp-soft" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="0.15" result="bleed" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="11" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.5 0 0 0 0.3" result="inkMask" />
+        <feComposite in="bleed" in2="inkMask" operator="in" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- 上部バー：タイトルと出力の切替 -->
+  <header class="top-bar">
+    <h1 class="title">TEST PRESSING MIX</h1>
+
+    <!-- OUTPUT：PC の出力（1つ）に、PHONES と MASTER のどちらを出すか -->
+    <fieldset class="output-select">
+      <legend class="output-legend">OUTPUT</legend>
+      <div class="segmented">
+        <label class="segmented-option">
+          <input type="radio" name="output" value="phones" class="visually-hidden" checked>
+          <span>PHONES</span>
+        </label>
+        <label class="segmented-option">
+          <input type="radio" name="output" value="master" class="visually-hidden">
+          <span>MASTER</span>
+        </label>
+      </div>
+    </fieldset>
+  </header>
+
+  <main class="setup">
+    <!-- ===================== デッキ A ===================== -->
+    <section class="deck" data-deck="a" aria-labelledby="deck-a-heading">
+      <div class="deck-header">
+        <h2 id="deck-a-heading" class="deck-title">DECK A</h2>
+        <!-- input は見た目だけ隠し、キーボードでフォーカスできるようにする（display:none は使わない） -->
+        <input type="file" id="file-input-a" class="file-input visually-hidden" accept="audio/*">
+        <label for="file-input-a" class="file-button">ファイルを選ぶ</label>
+        <p class="file-name" aria-live="polite">未選択（ここにドロップもできます）</p>
+      </div>
+
+      <div class="deck-top">
+        <!-- 台座＋レコード＋トーンアーム（見た目だけの部品なので、読み上げ対象から外す） -->
+        <div class="deck-area" aria-hidden="true">
+          <div class="turntable">
+            <div class="record">
+              <div class="record-label">
+                <svg class="label-svg" viewBox="0 0 100 100">
+                  <g class="label-stamp">
+                    <text x="50" y="23">TEST</text>
+                    <text x="50" y="36">PRESSING</text>
+                    <text x="50" y="82" class="label-side">A</text>
+                  </g>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <svg class="tonearm" viewBox="0 0 130 100">
+            <circle class="tonearm-base" cx="116" cy="16" r="7" />
+            <g class="tonearm-arm" transform="translate(116 16) rotate(27.4)">
+              <circle class="tonearm-weight" cx="0" cy="-12" r="3" />
+              <rect class="tonearm-rod" x="-0.8" y="-12" width="1.6" height="76" rx="0.8" />
+              <line class="tonearm-lift" x1="2" y1="67" x2="6.5" y2="67" />
+              <rect class="tonearm-head" x="-3" y="63" width="6" height="9" rx="1" />
+              <circle class="tonearm-pivot" cx="0" cy="0" r="3" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- ピッチ：−8%〜+8%、0.01% 刻みの縦フェーダー（実機と同じく上が −、下が ＋） -->
+        <div class="pitch">
+          <label for="pitch-a" class="control-title">PITCH</label>
+          <div class="fader">
+            <div class="fader-scale" aria-hidden="true">
+              <span class="fader-scale-top">−8</span>
+              <span class="fader-scale-zero">0</span>
+              <span class="fader-scale-bottom">+8</span>
+            </div>
+            <input type="range" id="pitch-a" class="pitch-slider fader-input" min="-8" max="8" step="0.01" value="0">
+          </div>
+          <output class="pitch-value" for="pitch-a">0.00%</output>
+          <button type="button" class="pitch-reset small-button">0に戻す</button>
+        </div>
+      </div>
+
+      <div class="deck-controls">
+        <!-- 再生位置：曲を読み込むまでは操作できない -->
+        <div class="seek">
+          <div class="seek-header">
+            <label for="seek-a" class="control-title">再生位置</label>
+            <p class="seek-time"><span class="current-time">0:00</span> / <span class="duration">0:00</span></p>
+          </div>
+          <input type="range" id="seek-a" class="seek-bar" min="0" max="0" step="1" value="0" disabled>
+        </div>
+
+        <div class="transport">
+          <button type="button" class="play-button" disabled>再生</button>
+          <!-- ナッジ：押している間だけ遅く／速く -->
+          <div class="nudge" role="group" aria-label="DECK A ナッジ（押している間だけ速さを変える）">
+            <button type="button" class="nudge-button small-button" data-direction="-1">◀ 遅く</button>
+            <button type="button" class="nudge-button small-button" data-direction="1">速く ▶</button>
+          </div>
+        </div>
+
+        <p class="message" role="alert"></p>
+      </div>
+
+      <audio class="deck-audio"></audio>
+      <div class="drop-overlay" aria-hidden="true"><p>DECK A に読み込む</p></div>
+    </section>
+
+    <!-- ===================== ミキサー ===================== -->
+    <section class="mixer" aria-labelledby="mixer-heading">
+      <h2 id="mixer-heading" class="visually-hidden">ミキサー</h2>
+
+      <div class="mixer-body">
+        <!-- ----- チャンネル A ----- -->
+        <div class="channel" role="group" aria-labelledby="ch-a-heading">
+          <h3 id="ch-a-heading" class="channel-title">CH A</h3>
+          <div class="knob">
+            <input type="range" id="gain-a" class="knob-input visually-hidden" min="-1" max="1" step="0.01" value="0">
+            <div class="knob-dial" aria-hidden="true"></div>
+            <label for="gain-a" class="knob-label"><span class="visually-hidden">CH A </span>GAIN</label>
+          </div>
+          <div class="knob">
+            <input type="range" id="hi-a" class="knob-input visually-hidden" min="-1" max="1" step="0.01" value="0">
+            <div class="knob-dial" aria-hidden="true"></div>
+            <label for="hi-a" class="knob-label"><span class="visually-hidden">CH A </span>HI</label>
+          </div>
+          <div class="knob">
+            <input type="range" id="mid-a" class="knob-input visually-hidden" min="-1" max="1" step="0.01" value="0">
+            <div class="knob-dial" aria-hidden="true"></div>
+            <label for="mid-a" class="knob-label"><span class="visually-hidden">CH A </span>MID</label>
+          </div>
+          <div class="knob">
+            <input type="range" id="low-a" class="knob-input visually-hidden" min="-1" max="1" step="0.01" value="0">
+            <div class="knob-dial" aria-hidden="true"></div>
+            <label for="low-a" class="knob-label"><span class="visually-hidden">CH A </span>LOW</label>
+          </div>
+          <button type="button" id="cue-a" class="cue-button" aria-pressed="false"><span class="visually-hidden">CH A </span>CUE</button>
+          <div class="channel-fader-row">
+            <div class="meter" id="meter-a" aria-hidden="true"></div>
+            <input type="range" id="fader-a" class="channel-fader" min="0" max="1" step="0.01" value="1" aria-label="CH A フェーダー">
+          </div>
+        </div>
+
+        <!-- ----- 中央：MASTER とヘッドホン ----- -->
+        <div class="mixer-center">
+          <div class="center-block" role="group" aria-labelledby="master-heading">
+            <h3 id="master-heading" class="channel-title">MASTER</h3>
+            <div class="knob">
+              <input type="range" id="master-level" class="knob-input visually-hidden" min="0" max="1" step="0.01" value="0.8">
+              <div class="knob-dial" aria-hidden="true"></div>
+              <label for="master-level" class="knob-label">LEVEL<span class="visually-hidden">（MASTER）</span></label>
+            </div>
+            <div class="meter meter-master" id="meter-master" aria-hidden="true"></div>
+            <p class="meter-lr" aria-hidden="true"><span>L</span><span>R</span></p>
+          </div>
+
+          <div class="center-block" role="group" aria-labelledby="phones-heading">
+            <h3 id="phones-heading" class="channel-title">PHONES</h3>
+            <div class="knob">
+              <input type="range" id="phones-mixing" class="knob-input visually-hidden" min="0" max="1" step="0.01" value="0.5">
+              <div class="knob-dial" aria-hidden="true"></div>
+              <label for="phones-mixing" class="knob-label">MIXING<span class="visually-hidden">（CUE と MASTER の割合）</span></label>
+              <p class="knob-ends" aria-hidden="true"><span>CUE</span><span>MST</span></p>
+            </div>
+            <div class="knob">
+              <input type="range" id="phones-level" class="knob-input visually-hidden" min="0" max="1" step="0.01" value="0.7">
+              <div class="knob-dial" aria-hidden="true"></div>
+              <label for="phones-level" class="knob-label">LEVEL<span class="visually-hidden">（PHONES）</span></label>
+            </div>
+            <button type="button" id="phones-split" class="cue-button split-button" aria-pressed="false">SPLIT</button>
+            <p class="split-note">ON：左耳 CUE<br>右耳 MASTER</p>
+          </div>
+        </div>
+
+        <!-- ----- チャンネル B ----- -->
+        <div class="channel" role="group" aria-labelledby="ch-b-heading">
+          <h3 id="ch-b-heading" class="channel-title">CH B</h3>
+          <div class="knob">
+            <input type="range" id="gain-b" class="knob-input visually-hidden" min="-1" max="1" step="0.01" value="0">
+            <div class="knob-dial" aria-hidden="true"></div>
+            <label for="gain-b" class="knob-label"><span class="visually-hidden">CH B </span>GAIN</label>
+          </div>
+          <div class="knob">
+            <input type="range" id="hi-b" class="knob-input visually-hidden" min="-1" max="1" step="0.01" value="0">
+            <div class="knob-dial" aria-hidden="true"></div>
+            <label for="hi-b" class="knob-label"><span class="visually-hidden">CH B </span>HI</label>
+          </div>
+          <div class="knob">
+            <input type="range" id="mid-b" class="knob-input visually-hidden" min="-1" max="1" step="0.01" value="0">
+            <div class="knob-dial" aria-hidden="true"></div>
+            <label for="mid-b" class="knob-label"><span class="visually-hidden">CH B </span>MID</label>
+          </div>
+          <div class="knob">
+            <input type="range" id="low-b" class="knob-input visually-hidden" min="-1" max="1" step="0.01" value="0">
+            <div class="knob-dial" aria-hidden="true"></div>
+            <label for="low-b" class="knob-label"><span class="visually-hidden">CH B </span>LOW</label>
+          </div>
+          <button type="button" id="cue-b" class="cue-button" aria-pressed="false"><span class="visually-hidden">CH B </span>CUE</button>
+          <div class="channel-fader-row">
+            <div class="meter" id="meter-b" aria-hidden="true"></div>
+            <input type="range" id="fader-b" class="channel-fader" min="0" max="1" step="0.01" value="1" aria-label="CH B フェーダー">
+          </div>
+        </div>
+      </div>
+
+      <!-- クロスフェーダー：左が A、右が B -->
+      <div class="crossfader-area">
+        <span class="crossfader-end" aria-hidden="true">A</span>
+        <input type="range" id="crossfader" class="crossfader" min="0" max="1" step="0.01" value="0.5" aria-label="クロスフェーダー">
+        <span class="crossfader-end" aria-hidden="true">B</span>
+      </div>
+    </section>
+
+    <!-- ===================== デッキ B ===================== -->
+    <section class="deck" data-deck="b" aria-labelledby="deck-b-heading">
+      <div class="deck-header">
+        <h2 id="deck-b-heading" class="deck-title">DECK B</h2>
+        <input type="file" id="file-input-b" class="file-input visually-hidden" accept="audio/*">
+        <label for="file-input-b" class="file-button">ファイルを選ぶ</label>
+        <p class="file-name" aria-live="polite">未選択（ここにドロップもできます）</p>
+      </div>
+
+      <div class="deck-top">
+        <div class="deck-area" aria-hidden="true">
+          <div class="turntable">
+            <div class="record">
+              <div class="record-label">
+                <svg class="label-svg" viewBox="0 0 100 100">
+                  <g class="label-stamp">
+                    <text x="50" y="23">TEST</text>
+                    <text x="50" y="36">PRESSING</text>
+                    <text x="50" y="82" class="label-side">B</text>
+                  </g>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <svg class="tonearm" viewBox="0 0 130 100">
+            <circle class="tonearm-base" cx="116" cy="16" r="7" />
+            <g class="tonearm-arm" transform="translate(116 16) rotate(27.4)">
+              <circle class="tonearm-weight" cx="0" cy="-12" r="3" />
+              <rect class="tonearm-rod" x="-0.8" y="-12" width="1.6" height="76" rx="0.8" />
+              <line class="tonearm-lift" x1="2" y1="67" x2="6.5" y2="67" />
+              <rect class="tonearm-head" x="-3" y="63" width="6" height="9" rx="1" />
+              <circle class="tonearm-pivot" cx="0" cy="0" r="3" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="pitch">
+          <label for="pitch-b" class="control-title">PITCH</label>
+          <div class="fader">
+            <div class="fader-scale" aria-hidden="true">
+              <span class="fader-scale-top">−8</span>
+              <span class="fader-scale-zero">0</span>
+              <span class="fader-scale-bottom">+8</span>
+            </div>
+            <input type="range" id="pitch-b" class="pitch-slider fader-input" min="-8" max="8" step="0.01" value="0">
+          </div>
+          <output class="pitch-value" for="pitch-b">0.00%</output>
+          <button type="button" class="pitch-reset small-button">0に戻す</button>
+        </div>
+      </div>
+
+      <div class="deck-controls">
+        <div class="seek">
+          <div class="seek-header">
+            <label for="seek-b" class="control-title">再生位置</label>
+            <p class="seek-time"><span class="current-time">0:00</span> / <span class="duration">0:00</span></p>
+          </div>
+          <input type="range" id="seek-b" class="seek-bar" min="0" max="0" step="1" value="0" disabled>
+        </div>
+
+        <div class="transport">
+          <button type="button" class="play-button" disabled>再生</button>
+          <div class="nudge" role="group" aria-label="DECK B ナッジ（押している間だけ速さを変える）">
+            <button type="button" class="nudge-button small-button" data-direction="-1">◀ 遅く</button>
+            <button type="button" class="nudge-button small-button" data-direction="1">速く ▶</button>
+          </div>
+        </div>
+
+        <p class="message" role="alert"></p>
+      </div>
+
+      <audio class="deck-audio"></audio>
+      <div class="drop-overlay" aria-hidden="true"><p>DECK B に読み込む</p></div>
+    </section>
+  </main>
+
+  <footer class="note">
+    <p><span class="note-line">音源はブラウザ内だけで処理され、</span><span class="note-line">外部に送信されません。</span></p>
+  </footer>
+
+  <!-- 読み込む順番：設定 → 計算 → 部品 → デッキ・ミキサー・出力 → 全体をつなぐ -->
+  <script src="js/settings.js"></script>
+  <script src="js/mix-math.js"></script>
+  <script src="js/aiff-to-wav.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/meter.js"></script>
+  <script src="js/deck.js"></script>
+  <script src="js/mixer.js"></script>
+  <script src="js/output.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

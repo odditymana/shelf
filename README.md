@@ -7,12 +7,12 @@
 ターンテーブル2台と、シンプルな2chミキサーだけの、レコードDJの練習用 Web アプリです。
 実機のターンテーブルで準備を始める前に、「この2曲をどう混ぜるか」を頭の中でイメージするために作りました。
 
-Serato や rekordbox のような本格的な DJ ソフトではありません。デッキ部分は、以前作った [TEST PRESSING](https://github.com/odditymana/test-pressing) を流用しています。
+Serato や rekordbox のような本格的な DJ ソフトではありません。ターンテーブル部分は、以前作った [TEST PRESSING](https://github.com/odditymana/test-pressing) を流用しています。
 
 ## 主な機能
 
-### デッキ ×2（A / B）
-- 音源の読み込み（「ファイルを選ぶ」か、デッキの上にドロップ）
+### ターンテーブル ×2（DECK A / B）
+- 音源の読み込み（「ファイルを選ぶ」か、DECK A / DECK B の上にドロップ）
 - 再生／停止、シークバー、ニードルドロップ（レコードの溝をクリックすると、その位置から再生）
 - **回転数**：33回転 / 45回転 / スクリュー（45回転の盤を33回転で再生する速さ）。TEST PRESSING と同じ切り替え
 - **ピッチフェーダー**：±8%、0.01% 刻み。速度を変えると音の高さも一緒に変わる（実機と同じ）
@@ -66,10 +66,10 @@ Serato や rekordbox のような本格的な DJ ソフトではありません�
 ## 音の流れ
 
 ```
-デッキ A ─▶ GAIN ─▶ EQ（LOW / MID / HI）─▶ ●pre ─┬─▶ チャンネルフェーダー ─▶ クロスフェーダー ─▶ MASTER バス
-                                                ├─▶ CUE 送り（CUE ボタン）──────────────────────▶ CUE バス
-                                                └─▶ チャンネルメーター
-デッキ B ─▶（同じ）
+DECK A ─▶ GAIN ─▶ EQ（LOW / MID / HI）─▶ ●pre ─┬─▶ チャンネルフェーダー ─▶ クロスフェーダー ─▶ MASTER バス
+                                              ├─▶ CUE 送り（CUE ボタン）──────────────────────▶ CUE バス
+                                              └─▶ チャンネルメーター
+DECK B ─▶（同じ）
 
 MASTER バス ─▶ MASTER レベル ─▶ ●masterOut
 CUE バス ───────────────────▶ ●cueOut
@@ -83,7 +83,7 @@ CUE バス ───────────────────▶ ●cueOu
 
 ## 工夫した点
 
-### デッキを2台にするための作り直し
+### ターンテーブルを2台にするための作り直し
 TEST PRESSING は `<audio>` が1つで、部品を id で直接探す作りでした。そこで処理の中身はそのまま、「デッキの HTML を渡すと1台できる関数（`createDeck`）」にまとめ直し、部品は class でデッキの中から探すようにしました。`<audio>` の音は `MediaElementAudioSourceNode` で Web Audio に取り込み、ミキサーにつないでいます。
 
 ### DJ ミキサーらしく大きく下げられる EQ
@@ -110,7 +110,7 @@ TEST PRESSING と同じです（MP3・WAV・FLAC・AAC・Ogg はブラウザが�
 
 ```
 shelf/
-├── index.html          画面の骨組み（デッキ A ｜ ミキサー ｜ デッキ B）
+├── index.html          画面の骨組み（DECK A ｜ ミキサー ｜ DECK B）
 ├── css/
 │   └── style.css       見た目
 ├── js/

@@ -237,9 +237,10 @@
             <label for="low-b" class="knob-label"><span class="visually-hidden">CH B </span>LOW</label>
           </div>
           <button type="button" id="cue-b" class="cue-button" aria-pressed="false"><span class="visually-hidden">CH B </span>CUE</button>
+          <!-- CH B はメーターをフェーダーの右側（外側）に置き、CH A と左右対称にする -->
           <div class="channel-fader-row">
-            <div class="meter" id="meter-b" aria-hidden="true"></div>
             <input type="range" id="fader-b" class="channel-fader" min="0" max="1" step="0.01" value="1" aria-label="CH B フェーダー">
+            <div class="meter" id="meter-b" aria-hidden="true"></div>
           </div>
         </div>
       </div>

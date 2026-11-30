@@ -2,6 +2,8 @@
 
 公開URL：https://odditymana.github.io/shelf/
 
+![SHELF の画面：ターンテーブル2台と2chミキサー](docs/screenshot.png)
+
 ターンテーブル2台と、シンプルな2chミキサーだけの、レコードDJの練習用 Web アプリです。
 実機のターンテーブルで準備を始める前に、「この2曲をどう混ぜるか」を頭の中でイメージするために作りました。
 

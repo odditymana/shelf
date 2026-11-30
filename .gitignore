@@ -9,5 +9,8 @@
 *.ogg
 *.oga
 
+# 縮小前のスクリーンショット（手元に残すだけ）
+docs/screenshot-original.png
+
 # macOS が自動で作るファイル
 .DS_Store

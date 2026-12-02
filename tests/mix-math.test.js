@@ -165,6 +165,47 @@ test("角度の差：±180度をまたいでも、短いほうの向きで数え
   assertClose(m.angleDifference(-179 * deg, 179 * deg), -2 * deg);
 });
 
+// ===== 盤の上の場所と、手で回す操作 =====
+const sizes = { rimInner: 44, rimOuter: 52, grooveInner: 22, grooveOuter: 44 };
+
+test("盤の場所：外周・左半分・右半分・ラベル・外側", () => {
+  assert.strictEqual(m.turntableZone(-48, 0, sizes), "rim");    // 左の外周
+  assert.strictEqual(m.turntableZone(48, 0, sizes), "rim");     // 右の外周
+  assert.strictEqual(m.turntableZone(-30, 0, sizes), "scrub");  // 左半分の溝
+  assert.strictEqual(m.turntableZone(-20, -20, sizes), "scrub"); // 左上の溝
+  assert.strictEqual(m.turntableZone(30, 0, sizes), "needle");  // 右半分の溝
+  assert.strictEqual(m.turntableZone(20, 20, sizes), "needle"); // 右下の溝
+  assert.strictEqual(m.turntableZone(-10, 0, sizes), "label");
+  assert.strictEqual(m.turntableZone(10, 0, sizes), "label");
+  assert.strictEqual(m.turntableZone(-60, 0, sizes), "outside");
+});
+
+test("盤の場所：境目の値", () => {
+  assert.strictEqual(m.turntableZone(-44, 0, sizes), "rim");    // 44 ちょうどは外周
+  assert.strictEqual(m.turntableZone(-52, 0, sizes), "rim");    // 外周の一番外
+  assert.strictEqual(m.turntableZone(-22, 0, sizes), "scrub");  // 22 ちょうどは溝
+  assert.strictEqual(m.turntableZone(0, -30, sizes), "needle"); // 真上（真ん中）はニードルドロップ側
+  assert.strictEqual(m.turntableZone(-0.01, -30, sizes), "scrub");
+});
+
+test("手で回す：1回転で secondsPerTurn 秒、逆回しで巻き戻し", () => {
+  const perTurn = m.SETTINGS.scrub.secondsPerTurn;
+  assertClose(perTurn, 1.8); // 33⅓回転：1周 1.8秒
+  assertClose(m.scrubSeconds(360, perTurn, 1), 1.8);
+  assertClose(m.scrubSeconds(-90, perTurn, 1), -0.45);
+  assertClose(m.scrubSeconds(0, perTurn, 1), 0);
+  assertClose(m.scrubSeconds(360, perTurn, 2), 3.6); // 効きの倍率
+});
+
+test("手で回す：動かした先は 0 秒〜曲の長さに収まる", () => {
+  assert.strictEqual(m.clamp(1 + m.scrubSeconds(-720, 1.8, 1), 0, 200), 0);
+  assert.strictEqual(m.clamp(199 + m.scrubSeconds(720, 1.8, 1), 0, 200), 200);
+});
+
+test("設定：手で回す効きは実機どおり（倍率 1）", () => {
+  assert.strictEqual(m.SETTINGS.scrub.amount, 1);
+});
+
 // ===== レベルメーター =====
 test("メーター：音量に応じて点くランプの数", () => {
   const segments = [-40, -20, -6, -0.1];

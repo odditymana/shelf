@@ -137,6 +137,36 @@ function angleDifference(from, to) {
   return diff;
 }
 
+// ===== 盤の上の場所 =====
+// 台座の中心からの位置（x：右が＋、y：下が＋。台座の直径 = 100 の単位）から、その場所の役割を返す
+//   "rim"    … プラッター外周（ナッジ）
+//   "scrub"  … 溝の左半分（手で回して巻き戻し・早送り）
+//   "needle" … 溝の右半分（ニードルドロップ。アームのある側）
+//   "label"  … ラベル（何もしない）
+//   "outside"… 台座の外
+// sizes：{ rimInner, rimOuter, grooveInner, grooveOuter }（それぞれ中心からの距離）
+function turntableZone(x, y, sizes) {
+  const radius = Math.hypot(x, y);
+  // 外周を先に見る（溝の一番外側と外周の内側が同じ 44 なので、ちょうど 44 は外周として扱う）
+  if (radius >= sizes.rimInner && radius <= sizes.rimOuter) {
+    return "rim";
+  }
+  if (radius > sizes.grooveOuter) {
+    return "outside";
+  }
+  if (radius < sizes.grooveInner) {
+    return "label";
+  }
+  // 中心より左なら手で回す場所、右（ちょうど真ん中を含む）ならニードルドロップ
+  return x < 0 ? "scrub" : "needle";
+}
+
+// 盤を回した角度（度。時計回りが＋）→ 再生位置を動かす秒数（＋で早送り、−で巻き戻し）
+// 例：secondsPerTurn 1.8、amount 1 なら、1回転（360度）で 1.8秒
+function scrubSeconds(degrees, secondsPerTurn, amount) {
+  return (degrees / 360) * secondsPerTurn * amount;
+}
+
 // ===== レベルメーター =====
 // 音量（dBFS）→ 点くランプの数。segmentsDb は各ランプが点く音量（下から順）
 function litSegments(db, segmentsDb) {

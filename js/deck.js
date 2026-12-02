@@ -11,9 +11,6 @@ const AUDIO_EXTENSIONS = ["mp3", "wav", "flac", "aiff", "aif", "aifc", "m4a", "o
 // WAV に変換してから再生する拡張子（AIFF・AIFF-C）
 const AIFF_EXTENSIONS = ["aiff", "aif", "aifc"];
 
-// 33⅓回転のレコードは 1分（60秒）で 33⅓周 する → 1周 1.8秒
-const SECONDS_PER_TURN = 60 / (100 / 3);
-
 // トーンアームの角度（度）。27.4 で針先が一番外側の溝（中心から 44）、45.5 で一番内側の溝（中心から 22）
 // （台座の直径を 100 とした SVG の座標で計算した値。TEST PRESSING と同じ）
 const TONEARM_START_ANGLE = 27.4;
@@ -186,6 +183,12 @@ function createDeck(root, context, settings) {
 
   playButton.addEventListener("click", async () => {
     context.resume(); // ブラウザの決まりで、音の本体はクリックのあとでないと動き出さない
+    // 盤を手で押さえている間は、「離したあとに再生するか」だけを切り替える
+    if (isScrubbing) {
+      resumeAfterScrub = !resumeAfterScrub;
+      updatePlayButton();
+      return;
+    }
     if (audio.paused) {
       try {
         await audio.play();
@@ -200,9 +203,11 @@ function createDeck(root, context, settings) {
     }
   });
 
+  // 盤を手で押さえている間は、音は止まっていても「再生中」として表示する（離せば再開するため）
   function updatePlayButton() {
-    playButton.textContent = audio.paused ? "再生" : "停止";
-    root.classList.toggle("is-playing", !audio.paused);
+    const playing = !audio.paused || resumeAfterScrub;
+    playButton.textContent = playing ? "停止" : "再生";
+    root.classList.toggle("is-playing", playing);
   }
 
   audio.addEventListener("play", updatePlayButton);
@@ -326,15 +331,27 @@ function createDeck(root, context, settings) {
     const rect = turntable.getBoundingClientRect();
     const dx = event.clientX - (rect.left + rect.width / 2);
     const dy = event.clientY - (rect.top + rect.height / 2);
+    const scale = 100 / rect.width; // 画面のピクセル → 台座の直径 = 100 の単位
     return {
-      radius: (Math.hypot(dx, dy) / rect.width) * 100,
+      x: dx * scale,
+      y: dy * scale,
+      radius: Math.hypot(dx, dy) * scale,
       // 画面の座標は下が＋なので、atan2 は時計回りに増える（レコードの回る向きと同じ）
       angle: Math.atan2(dy, dx),
     };
   }
 
-  function isOnRim(point) {
-    return point.radius >= nudgeSettings.rimInnerRadius && point.radius <= nudgeSettings.rimOuterRadius;
+  // 場所の境目（中心からの距離）
+  const zoneSizes = {
+    rimInner: nudgeSettings.rimInnerRadius,
+    rimOuter: nudgeSettings.rimOuterRadius,
+    grooveInner: GROOVE_INNER_RADIUS,
+    grooveOuter: GROOVE_OUTER_RADIUS,
+  };
+
+  // その位置の役割（"rim" / "scrub" / "needle" / "label" / "outside"。中身は mix-math.js）
+  function zoneOf(point) {
+    return turntableZone(point.x, point.y, zoneSizes);
   }
 
   // ===== ナッジ（プラッター外周のドラッグ） =====
@@ -345,7 +362,7 @@ function createDeck(root, context, settings) {
   let smoothedSpeed = 0;      // なめらかにした回す速さ（度/秒）
   let lastFrameTime = null;
   let dragFrameId = null;
-  let suppressClick = false;  // 外周のドラッグの直後に、ニードルドロップが起きないようにする
+  let suppressClick = false;  // ドラッグ（外周・左半分）の直後に、ニードルドロップが起きないようにする
 
   // 毎フレーム、回す速さを計算してナッジの倍率にする
   function dragTick(time) {
@@ -376,12 +393,7 @@ function createDeck(root, context, settings) {
     turntable.classList.remove("is-grabbing");
   }
 
-  turntable.addEventListener("pointerdown", (event) => {
-    const point = pointOnTurntable(event);
-    suppressClick = isOnRim(point);
-    if (!suppressClick) {
-      return; // 溝の上なら、クリック（ニードルドロップ）に任せる
-    }
+  function startRimDrag(event, point) {
     event.preventDefault();
     turntable.setPointerCapture(event.pointerId); // 台座の外に出ても、ドラッグを受け取り続ける
     isDraggingRim = true;
@@ -391,6 +403,83 @@ function createDeck(root, context, settings) {
     lastFrameTime = null;
     turntable.classList.add("is-grabbing");
     dragFrameId = requestAnimationFrame(dragTick);
+  }
+
+  // ===== 盤を手で回す（溝の左半分のドラッグ） =====
+  // 押している間は音を止め、回した角度だけ再生位置を動かす。時計回りで早送り、反時計回りで巻き戻し
+  // 離したとき、押す前に再生中だったら、その位置から再生を再開する
+  const scrubSettings = settings.scrub;
+  let isScrubbing = false;
+  let resumeAfterScrub = false; // 離したあとに再生を再開するか
+  let scrubLastAngle = 0;       // 前回の pointermove のときの角度
+  let scrubTarget = 0;          // 動かしたい再生位置（秒）
+  let scrubFrameId = null;
+
+  function startScrub(event, point) {
+    event.preventDefault();
+    turntable.setPointerCapture(event.pointerId);
+    isScrubbing = true;
+    resumeAfterScrub = !audio.paused;
+    scrubLastAngle = point.angle;
+    scrubTarget = audio.currentTime;
+    audio.pause();
+    turntable.classList.add("is-grabbing");
+  }
+
+  // 再生位置の書き換えは、1フレームに1回まで（細かく書き換えすぎると、ブラウザの処理が追いつかないため）
+  function applyScrubPosition() {
+    scrubFrameId = null;
+    audio.currentTime = scrubTarget;
+    updatePosition();
+  }
+
+  function moveScrub(point) {
+    const degrees = angleDifference(scrubLastAngle, point.angle) * 180 / Math.PI;
+    scrubLastAngle = point.angle;
+    const seconds = scrubSeconds(degrees, scrubSettings.secondsPerTurn, scrubSettings.amount);
+    scrubTarget = clamp(scrubTarget + seconds, 0, audio.duration);
+    turnRecord(degrees); // レコードの絵も、手の動きに合わせて回す
+    if (scrubFrameId === null) {
+      scrubFrameId = requestAnimationFrame(applyScrubPosition);
+    }
+  }
+
+  async function endScrub() {
+    if (!isScrubbing) {
+      return;
+    }
+    isScrubbing = false;
+    turntable.classList.remove("is-grabbing");
+    if (scrubFrameId !== null) {
+      cancelAnimationFrame(scrubFrameId);
+    }
+    applyScrubPosition(); // 最後の位置を確実に反映する
+    if (!resumeAfterScrub) {
+      return;
+    }
+    resumeAfterScrub = false;
+    try {
+      await audio.play();
+    } catch (error) {
+      updatePlayButton();
+      if (error.name !== "AbortError") {
+        showPlaybackError();
+      }
+    }
+  }
+
+  // ===== 台座の上のポインター操作（場所で役割を分ける） =====
+  turntable.addEventListener("pointerdown", (event) => {
+    const point = pointOnTurntable(event);
+    const zone = zoneOf(point);
+    // ドラッグする場所を押したときは、そのあとのクリック（ニードルドロップ）を無視する
+    suppressClick = zone === "rim" || zone === "scrub";
+    if (zone === "rim") {
+      startRimDrag(event, point);
+    } else if (zone === "scrub" && !seekBar.disabled) {
+      startScrub(event, point);
+    }
+    // 右半分（needle）は、クリックのイベントに任せる
   });
 
   turntable.addEventListener("pointermove", (event) => {
@@ -398,17 +487,28 @@ function createDeck(root, context, settings) {
     if (isDraggingRim) {
       movedDegrees += angleDifference(lastAngle, point.angle) * 180 / Math.PI;
       lastAngle = point.angle;
+    } else if (isScrubbing) {
+      moveScrub(point);
     } else {
-      // 外周の上では、つかめることが分かるカーソルにする
-      turntable.classList.toggle("is-on-rim", isOnRim(point));
+      // 場所に合わせてカーソルを変える（つかめる所は grab、ニードルドロップできる所は指の形）
+      const zone = zoneOf(point);
+      const ready = !seekBar.disabled; // 曲を読み込んだあとか
+      turntable.classList.toggle("is-on-grab", zone === "rim" || (ready && zone === "scrub"));
+      turntable.classList.toggle("is-on-needle", ready && zone === "needle");
     }
   });
 
-  turntable.addEventListener("pointerup", endRimDrag);
-  turntable.addEventListener("pointercancel", endRimDrag);
-  turntable.addEventListener("lostpointercapture", endRimDrag);
+  // 指を離した・操作が中断された・つかみが外れたときは、どちらのドラッグも終える
+  function endDrag() {
+    endRimDrag();
+    endScrub();
+  }
+
+  turntable.addEventListener("pointerup", endDrag);
+  turntable.addEventListener("pointercancel", endDrag);
+  turntable.addEventListener("lostpointercapture", endDrag);
   turntable.addEventListener("pointerleave", () => {
-    turntable.classList.remove("is-on-rim");
+    turntable.classList.remove("is-on-grab", "is-on-needle");
   });
 
   // ===== 再生位置（経過時間・シークバー・トーンアーム） =====
@@ -432,7 +532,6 @@ function createDeck(root, context, settings) {
 
   function setSeekEnabled(enabled) {
     seekBar.disabled = !enabled;
-    turntable.classList.toggle("is-ready", enabled);
   }
 
   function resetPosition() {
@@ -451,17 +550,17 @@ function createDeck(root, context, settings) {
     updatePosition();
   });
 
-  // ニードルドロップ（レコードの溝をクリックした位置から再生）
+  // ニードルドロップ（溝の右半分をクリックした位置から再生）
   turntable.addEventListener("click", (event) => {
     if (suppressClick || seekBar.disabled) {
       return;
     }
-    const radius = pointOnTurntable(event).radius;
-    if (radius > GROOVE_OUTER_RADIUS || radius < GROOVE_INNER_RADIUS) {
-      return; // ラベルや外側の縁は無視する
+    const point = pointOnTurntable(event);
+    if (zoneOf(point) !== "needle") {
+      return; // 左半分（手で回す場所）・ラベル・外周は無視する
     }
     // 外側ほど曲の始め、内側ほど曲の終わり
-    const progress = (GROOVE_OUTER_RADIUS - radius) / (GROOVE_OUTER_RADIUS - GROOVE_INNER_RADIUS);
+    const progress = (GROOVE_OUTER_RADIUS - point.radius) / (GROOVE_OUTER_RADIUS - GROOVE_INNER_RADIUS);
     audio.currentTime = progress * audio.duration;
   });
 
@@ -489,12 +588,18 @@ function createDeck(root, context, settings) {
 
   // 毎フレーム、経過時間 × 回転の速さ を今の角度に足す
   // 回転の速さは playbackRate から読むので、ピッチやナッジで速さが変わっても角度は飛ばない
+  // レコードの絵を、今の角度から degrees 度だけ回す（時計回りが＋）
+  function turnRecord(degrees) {
+    angle = (angle + degrees) % 360;
+    record.style.transform = "rotate(" + angle + "deg)";
+  }
+
+  // 1周の秒数は settings.js の scrub.secondsPerTurn（手で回したときと同じ値）
   function rotateRecord(time) {
     if (lastTime !== null) {
       const elapsedSeconds = (time - lastTime) / 1000;
-      const degreesPerSecond = (360 / SECONDS_PER_TURN) * audio.playbackRate;
-      angle = (angle + degreesPerSecond * elapsedSeconds) % 360;
-      record.style.transform = "rotate(" + angle + "deg)";
+      const degreesPerSecond = (360 / scrubSettings.secondsPerTurn) * audio.playbackRate;
+      turnRecord(degreesPerSecond * elapsedSeconds);
     }
     lastTime = time;
     animationId = requestAnimationFrame(rotateRecord);

@@ -264,13 +264,13 @@ body {
   user-select: none;
 }
 
-/* 曲を読み込んだあとは、レコードをクリックして再生位置を変えられる（ニードルドロップ） */
-.turntable.is-ready {
+/* 溝の右半分：クリックで再生位置を変えられる（ニードルドロップ。曲を読み込んだあと） */
+.turntable.is-on-needle {
   cursor: pointer;
 }
 
-/* 外周の上：つかんで回せることを示すカーソル（ナッジ） */
-.turntable.is-on-rim {
+/* 外周（ナッジ）と溝の左半分（手で回す）：つかんで回せることを示すカーソル */
+.turntable.is-on-grab {
   cursor: grab;
 }
 

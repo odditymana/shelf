@@ -115,6 +115,8 @@
             <p class="seek-time"><span class="current-time">0:00</span> / <span class="duration">0:00</span></p>
           </div>
           <input type="range" id="seek-a" class="seek-bar" min="0" max="0" step="1" value="0" disabled>
+          <!-- うねる音の状態（確認用。settings.js の scrubSound.showStatus で表示を切り替える） -->
+          <p class="scrub-status">うねる音：—</p>
         </div>
 
         <div class="transport">
@@ -312,6 +314,7 @@
             <p class="seek-time"><span class="current-time">0:00</span> / <span class="duration">0:00</span></p>
           </div>
           <input type="range" id="seek-b" class="seek-bar" min="0" max="0" step="1" value="0" disabled>
+          <p class="scrub-status">うねる音：—</p>
         </div>
 
         <div class="transport">
@@ -353,6 +356,7 @@
   <script src="js/aiff-to-wav.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/meter.js"></script>
+  <script src="js/scrub-sound.js"></script>
   <script src="js/deck.js"></script>
   <script src="js/mixer.js"></script>
   <script src="js/output.js"></script>

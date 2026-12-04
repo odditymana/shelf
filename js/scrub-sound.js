@@ -14,7 +14,7 @@ function scrubProcessorSource() {
   class ScrubProcessor extends AudioWorkletProcessor {
     constructor() {
       super();
-      this.channels = null;   // 展開した音（[左, 右] の Float32Array）
+      this.channels = null;   // 展開した音（[左, 右] の Int16Array。メモリを減らすため 16bit の整数で持つ）
       this.length = 0;        // 音の長さ（サンプル数）
       this.mode = "off";      // "off"：鳴らさない / "hand"：手の位置を追いかける / "motor"：モーターで元の速さに戻す
       this.position = 0;      // 今読んでいる位置（サンプル単位。小数もあり）
@@ -109,13 +109,14 @@ function scrubProcessorSource() {
     }
 
     // 位置 position の音を、前後のサンプルの間を直線で補う（線形補間）ことで読む。範囲の外は無音
+    // 音は Int16（−32768〜32767 の整数）で持っているので、32768 で割って −1〜1 の大きさに戻す
     read(channel, position) {
       const index = Math.floor(position);
       if (index < 0 || index >= this.length - 1) {
         return 0;
       }
       const frac = position - index;
-      return channel[index] + (channel[index + 1] - channel[index]) * frac;
+      return (channel[index] + (channel[index + 1] - channel[index]) * frac) / 32768;
     }
 
     process(inputs, outputs) {
@@ -187,6 +188,19 @@ function scrubProcessorSource() {
 }
 
 // ===== ページ側の部分 =====
+
+// 展開した音（Float32。−1〜1 の小数、1サンプル4バイト）を、Int16（−32768〜32767 の整数、2バイト）に変換する
+// メモリが半分になる。16bit は CD と同じ細かさなので、耳で分かる差はない
+// −1〜1 を超える値（MP3 などでまれに出る）は、端の値に切りそろえる
+function floatToInt16(data) {
+  const result = new Int16Array(data.length);
+  for (let i = 0; i < data.length; i += 1) {
+    const value = Math.max(-1, Math.min(1, data[i]));
+    // +1 は 32767 まで（Int16 の最大）。−1 は −32768
+    result[i] = Math.round(value < 0 ? value * 32768 : value * 32767);
+  }
+  return result;
+}
 
 // Worklet の読み込みは、AudioContext ごとに1回だけ（2台のデッキで共有する）
 const scrubModuleLoads = new WeakMap();
@@ -351,11 +365,12 @@ function createScrubSound(context, settings, onStatus) {
         if (myNumber !== loadNumber || !node) {
           return; // 展開している間に、別の曲が読み込まれた
         }
+        // 各チャンネルを Int16 に変換する（ブラウザの展開機能は必ず Float32 で返すので、ここで変換する）
         const channels = [];
         for (let ch = 0; ch < Math.min(buffer.numberOfChannels, 2); ch += 1) {
-          channels.push(buffer.getChannelData(ch));
+          channels.push(floatToInt16(buffer.getChannelData(ch)));
         }
-        // メモリを2倍使わないよう、データそのものを Worklet へ引き渡す（transfer）。
+        // 変換したデータそのものを Worklet へ引き渡す（transfer。コピーしないのでメモリが増えない）。
         // できないブラウザでは、コピーして渡す
         try {
           send({ type: "load", channels }, channels.map((data) => data.buffer));
@@ -363,8 +378,9 @@ function createScrubSound(context, settings, onStatus) {
           send({ type: "load", channels });
         }
         loaded = true;
-        // 使ったメモリの目安：サンプル数 × チャンネル数 × 4バイト
-        const megabytes = (buffer.length * channels.length * 4) / (1024 * 1024);
+        // 使ったメモリの目安：サンプル数 × チャンネル数 × 2バイト（Int16）
+        // Float32 の展開結果（buffer）は、この関数を抜けたあとブラウザが片付ける
+        const megabytes = (buffer.length * channels.length * 2) / 1000000; // 1MB = 100万バイト（README の表と同じ）
         const seconds = (performance.now() - startTime) / 1000;
         status("準備OK（展開 " + seconds.toFixed(1) + " 秒、約 " + Math.round(megabytes) + "MB）");
       } catch (error) {

@@ -13,6 +13,14 @@ const vm = require("node:vm");
 const SAMPLE_RATE = 1000; // テストを軽くするため、1秒 = 1000 サンプルにする
 const BLOCK = 128;        // ブラウザと同じく、128 サンプルずつ処理する
 
+// scrub-sound.js を読み込んだ実行環境を作る（ページ側の関数 floatToInt16 などを使うため）
+function loadScript(extra) {
+  const context = vm.createContext(extra || {});
+  const code = fs.readFileSync(path.join(__dirname, "../js/scrub-sound.js"), "utf8");
+  vm.runInContext(code, context);
+  return context;
+}
+
 // 新しい Worklet を1つ作る
 function createProcessor() {
   let registered = null;
@@ -34,13 +42,13 @@ function createProcessor() {
   return { processor, send, posted };
 }
 
-// 10秒ぶんの音（50Hz のサイン波。直流なし）
+// 10秒ぶんの音（50Hz のサイン波。直流なし）。ページ側と同じく Int16 にして渡す
 function sineChannel() {
   const data = new Float32Array(SAMPLE_RATE * 10);
   for (let i = 0; i < data.length; i += 1) {
     data[i] = Math.sin(2 * Math.PI * 50 * i / SAMPLE_RATE);
   }
-  return data;
+  return loadScript().floatToInt16(data);
 }
 
 // blocks ブロックぶん処理して、左チャンネルの出力をつなげて返す
@@ -58,6 +66,40 @@ const seconds = (s) => Math.ceil((s * SAMPLE_RATE) / BLOCK); // 秒 → ブロ�
 const peak = (samples) => Math.max(...samples.map(Math.abs));
 const mean = (samples) => samples.reduce((a, b) => a + b, 0) / samples.length;
 
+// ===== Int16 への変換 =====
+test("Int16 への変換：0 は 0、±1 は端の値、間は四捨五入", () => {
+  const { floatToInt16 } = loadScript();
+  const result = floatToInt16(new Float32Array([0, 1, -1, 0.5, -0.5, 0.00001]));
+  assert.deepStrictEqual([...result], [0, 32767, -32768, 16384, -16384, 0]);
+  // Int16Array で返す（1サンプル 2バイト）
+  assert.strictEqual(result.BYTES_PER_ELEMENT, 2);
+});
+
+test("Int16 への変換：±1 を超える値は端の値に切りそろえる", () => {
+  const { floatToInt16 } = loadScript();
+  const result = floatToInt16(new Float32Array([1.2, -1.5, 3]));
+  assert.deepStrictEqual([...result], [32767, -32768, 32767]);
+});
+
+test("Int16 への変換：元の値との差は、とても小さい（16bit の細かさ）", () => {
+  const { floatToInt16 } = loadScript();
+  const source = new Float32Array(1000).map((_, i) => Math.sin(i / 7) * 0.9);
+  const result = floatToInt16(source);
+  for (let i = 0; i < source.length; i += 1) {
+    assert.ok(Math.abs(result[i] / 32768 - source[i]) < 1 / 16384, i + " 番目");
+  }
+});
+
+test("Int16 で持った音を、元と同じ大きさで読み出す", () => {
+  const { processor, send } = createProcessor();
+  send({ type: "load", channels: [sineChannel()] });
+  send({ type: "start", position: 2, rate: 1, target: 2 });
+  send({ type: "motor", rate: 1, spinUp: 0.001 }); // ふつうの速さで読み続ける
+  const samples = run(processor, seconds(0.5)).slice(-300);
+  assert.ok(Math.abs(peak(samples) - 1) < 0.02, "サイン波の山がほぼ 1：" + peak(samples));
+});
+
+// ===== Worklet の動き =====
 test("鳴らしていないときは無音", () => {
   const { processor, send } = createProcessor();
   send({ type: "load", channels: [sineChannel()] });
